@@ -3,5 +3,13 @@ name = "try_mio"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "warp"
+path = "src/other_http/check_warp/main.rs"
+
 [dependencies]
+crossbeam = "0.8.4"
+httparse = "1.10.1"
 mio = { version = "1.0.4", features = ["os-poll", "net", "log", "os-ext"] }
+tokio = { version = "1", features = ["full"] }
+warp = { version = "0.4", features = ["server"] }

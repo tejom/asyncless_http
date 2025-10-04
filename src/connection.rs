@@ -1,67 +1,73 @@
-use mio::event::{Event, Source};
-use mio::unix;
+use mio::event::{Event};
 use mio::{
-    Events, Interest, Poll, Token,
-    net::{self, TcpListener},
+    Token,
+    net,
 };
 
 use std::io::{Read, Write};
-use std::sync::{self, mpsc};
+
 
 pub const CONNTOK: Token = Token(0);
 
-pub struct Connection {
+pub struct Connection<'a> {
     pub stream: net::TcpStream,
-    token: Token,
+    //token: Token,
     write_buf: Vec<u8>,
     read_buf: Vec<u8>,
     write_index: usize,
-    cb: fn(&[u8]) -> &[u8],
+    read_ptr: usize,
+    cb: &'a crate::http_server::HTTPServer,
 }
 
 pub enum ConnStatus {
-    NeedWriteable,
+    //NeedWriteable,
     NeedReadable,
     NeedReadWrite,
 }
 
-impl Connection {
-    pub fn new(stream: net::TcpStream, token: Token, cb: fn(&[u8]) -> &[u8]) -> Self {
+impl<'a> Connection<'a> {
+    pub fn new(stream: net::TcpStream, _token: Token, cb: &'a crate::http_server::HTTPServer) -> Self {
         Self {
             stream,
-            token,
-            write_buf: vec![0; 1024],
+            //token,
+            write_buf: vec![0; 1024*4],
             write_index: 0,
             read_buf: vec![0; 1024],
+            read_ptr: 0,
             cb,
         }
     }
 
     pub fn readable(&mut self, _event: &Event) -> Option<ConnStatus> {
-        match self.stream.read(&mut self.read_buf) {
-            Ok(b) => {
-                //println!("{} bytes {:?}", b, String::from_utf8(self.read_buf.clone()))
-            }
-            Err(e) => {
-                println!("some kind of err {}", e);
-            }
+        //println!("read buf ptr {}", self.read_ptr);
+
+        let req_sz = self.stream.read(&mut self.read_buf[self.read_ptr..]).ok()?;
+        self.read_ptr += req_sz;
+            
+        let res_sz = self.cb.handle_impl(
+            &self.read_buf[..self.read_ptr], 
+            &mut self.write_buf[self.write_index..]);
+        if res_sz == 0 {
+            // need to read more
+            return None
         }
-        //self.counter += 1;
-        // if write buf is empty
-        let res = (self.cb)(&self.read_buf);
-        match self.stream.write(res) {
+        self.read_ptr = 0;
+        self.write_index += res_sz; 
+        match self.stream.write(&self.write_buf[..self.write_index]) {
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                self.write_buf[self.write_index..].copy_from_slice(&res);
                 Some(ConnStatus::NeedReadWrite)
             }
             Err(e) => {
                 print!("other err {}", e);
                 None
             }
-            Ok(n) if n == res.len() => Some(ConnStatus::NeedReadable),
             Ok(n) => {
-                self.write_buf[self.write_index..].copy_from_slice(&res[n..]);
-                Some(ConnStatus::NeedReadWrite)
+                self.write_index -= n;
+                if self.write_index == 0 {
+                    Some(ConnStatus::NeedReadable)
+                } else {
+                    Some(ConnStatus::NeedReadWrite)
+                }
             }
         }
     }

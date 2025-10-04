@@ -4,30 +4,32 @@ use mio::{Events, Interest, Poll, Token, net};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync;
+use std::sync::atomic::AtomicUsize;
+use crossbeam;
 
 use crate::connection::{CONNTOK, ConnStatus, Connection};
 
-pub struct Thread {
+pub struct Thread<'a> {
     poll: Poll,
     events: Events,
     conn_source: unix::pipe::Receiver, // fd for getting notified of new connections
-    sid: Cell<usize>,
-    token_to_conn: HashMap<Token, Connection>,
-    cq: sync::mpsc::Receiver<net::TcpStream>, // message passing to ge the new connection
-    cb: fn(&[u8]) -> &[u8],
+    sid: AtomicUsize,
+    token_to_conn: HashMap<Token, Connection<'a>>,
+    cq: crossbeam::channel::Receiver::<net::TcpStream>, // message passing to ge the new connection
+    cb: &'a crate::http_server::HTTPServer,
 }
 
-impl Thread {
+impl<'a> Thread<'a> {
     pub fn new(
-        cq: sync::mpsc::Receiver<net::TcpStream>,
+        cq: crossbeam::channel::Receiver<net::TcpStream>,
         conn_source: unix::pipe::Receiver,
-        cb: fn(&[u8]) -> &[u8]
+        cb: &'a crate::http_server::HTTPServer
     ) -> Self {
         let mut t = Thread {
             poll: Poll::new().expect("poll failed thread"),
-            events: Events::with_capacity(128),
+            events: Events::with_capacity(1024),
             conn_source: conn_source,
-            sid: Cell::new(3),
+            sid: 3.into(),
             token_to_conn: HashMap::new(),
             cq,
             cb,
@@ -40,8 +42,9 @@ impl Thread {
     }
 
     fn next_token(&self) -> Token {
-        self.sid.set(self.sid.get() + 1);
-        Token(self.sid.get())
+        let old = self.sid.fetch_add(1, sync::atomic::Ordering::Relaxed);
+        //self.sid.set(self.sid.get() + 1);
+        Token(old)
     }
 
     pub fn work_loop(&mut self) {
@@ -49,7 +52,7 @@ impl Thread {
             self.poll.poll(&mut self.events, None).unwrap();
             let ev = self.events.iter().collect::<Vec<_>>();
             for e in ev {
-                let mut interests = Interest::READABLE;
+                let interests = Interest::READABLE;
                 match e.token() {
                     CONNTOK => {
                         if let Ok(mut s) = self.cq.recv() {
@@ -65,12 +68,12 @@ impl Thread {
                         }
                     }
                     token => {
-                        let mut conn = self.token_to_conn.get_mut(&token).unwrap();
-                        if e.is_error() {
-                            println!("stream error");
-                            continue;
-                        }
-                        if e.is_read_closed() || e.is_write_closed() {
+                        let conn = self.token_to_conn.get_mut(&token).unwrap();
+                        // if e.is_error() {
+                        //     println!("stream error");
+                        //     continue;
+                        // }
+                        if e.is_error() || e.is_read_closed() || e.is_write_closed() {
                             //println!("closed");
                             conn.stream
                                 .deregister(self.poll.registry())
@@ -82,12 +85,12 @@ impl Thread {
                         }
                         if e.is_readable() {
                             if let Some(ConnStatus::NeedReadWrite) = conn.readable(e) {
-                                interests.add(Interest::WRITABLE);
+                                _ = interests.add(Interest::WRITABLE);
                             }
                         }
                         if e.is_writable() {
                             if let Some(ConnStatus::NeedReadWrite) = conn.writable(e) {
-                                interests.add(Interest::WRITABLE);
+                                _ = interests.add(Interest::WRITABLE);
                             }
                         }
                         conn.stream
@@ -98,12 +101,16 @@ impl Thread {
             }
         }
     }
+
+    // pub fn run(&'a mut self) {
+    //     std::thread::spawn( move || {
+    //         self.work_loop();
+    //     });
+    // }
 }
 
-pub fn thread_new(cq: sync::mpsc::Receiver<net::TcpStream>, conn_source: unix::pipe::Receiver, cb: fn(&[u8])-> &[u8]) {
-    let mut t = Thread::new(cq, conn_source, cb);
+// pub fn thread_new(cq: sync::mpsc::Receiver<net::TcpStream>, conn_source: unix::pipe::Receiver, cb: &crate::http_server::HTTPServer) {
+//     let mut t = Thread::new(cq, conn_source, cb);
 
-    std::thread::spawn(move || {
-        t.work_loop();
-    });
-}
+    
+// }
