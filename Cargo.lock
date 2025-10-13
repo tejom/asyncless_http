@@ -18,6 +18,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "asyncless_http"
+version = "0.1.0"
+dependencies = [
+ "crossbeam",
+ "httparse",
+ "mio",
+ "tokio",
+ "warp",
+]
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -766,17 +777,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9d12581f227e93f094d3af2ae690a574abb8a2b9b7a96e7cfe9647b2b617678"
 dependencies = [
  "once_cell",
-]
-
-[[package]]
-name = "try_mio"
-version = "0.1.0"
-dependencies = [
- "crossbeam",
- "httparse",
- "mio",
- "tokio",
- "warp",
 ]
 
 [[package]]

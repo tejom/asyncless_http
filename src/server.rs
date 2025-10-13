@@ -4,16 +4,15 @@ use mio::{
     net::{self, TcpListener},
 };
 
-use std::io::{Write};
+use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::{self, mpsc};
 
-use crate::thread;
 use crate::http_server::HTTPServer;
+use crate::thread;
 
 pub struct Server {
     //address: SocketAddr,
-
     listener: TcpListener,
     poll: Poll,
     events: Events,
@@ -22,20 +21,18 @@ pub struct Server {
     conn_notify_fd: Vec<unix::pipe::Sender>,
     conn_message_queue: Vec<crossbeam::channel::Sender<net::TcpStream>>,
     //thread_handles: Vec<std::thread::ScopedJoinHandle<'_>>,
-
     n_threads: usize,
     rr_assign: usize,
-
     //service: &'a crate::http_server::HTTPServer,
 }
 
 const LISTENER: Token = Token(1024);
 //pub trait ServerHandleFN = Fn (&[u8], &mut [u8]) -> usize;
 
-pub trait ServerHandleFN: Fn (&[u8], &mut [u8]) -> usize{}
+pub trait ServerHandleFN: Fn(&[u8], &mut [u8]) -> usize {}
 
 impl Server {
-    pub fn new(n_threads: usize, address: SocketAddr, /*service: HTTPServer*/) -> Self {
+    pub fn new(n_threads: usize, address: SocketAddr /*service: HTTPServer*/) -> Self {
         let _tp = Vec::<thread::Thread>::with_capacity(n_threads);
         let conn_notify_fd = Vec::with_capacity(n_threads);
         let conn_message_queue = Vec::with_capacity(n_threads);
@@ -50,21 +47,19 @@ impl Server {
         //         let mut th = thread::Thread::new(rx, pipe_rx, &service);
         //         s.spawn( move || th.work_loop())
         //     });
-            
-            
-            //std::thread::spawn( move || th.work_loop());
-            
+
+        //std::thread::spawn( move || th.work_loop());
+
         //}
         let poll = Poll::new().unwrap();
         let mut listener = TcpListener::bind(address).unwrap();
-        
+
         poll.registry()
             .register(&mut listener, LISTENER, Interest::READABLE)
             .unwrap();
 
         Self {
             //address,
-
             listener,
             poll,
             events: Events::with_capacity(128),
@@ -81,7 +76,6 @@ impl Server {
 
     pub fn run(&mut self, service: HTTPServer) {
         std::thread::scope(|s| {
-                
             for _ in 0..self.n_threads {
                 let (tx, rx) = crossbeam::channel::unbounded();
                 let (pipe_tx, pipe_rx) = unix::pipe::new().unwrap();
@@ -90,34 +84,29 @@ impl Server {
                 self.conn_notify_fd.push(pipe_tx);
 
                 let mut th = thread::Thread::new(rx, pipe_rx, &service);
-                s.spawn( move || th.work_loop());
+                s.spawn(move || th.work_loop());
             }
-            
+
             loop {
                 self.poll.poll(&mut self.events, None).unwrap();
 
                 for e in self.events.iter() {
                     match e.token() {
-                        LISTENER => {
-                            loop {
-                                match  self.listener.accept(){
-                                    Ok((s, _)) => {
-                                        let tidx = self.rr_assign % self.n_threads;
-                                        self.conn_message_queue[tidx].send(s).unwrap();
-                                        self.conn_notify_fd[tidx].write_all(&[1]).unwrap();
-                                        self.rr_assign += 1;
-                                    }
-                                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                                    Err(e) => {
-                                        eprintln!("Accept error: {}", e);
-                                        break;
-                                    }
+                        LISTENER => loop {
+                            match self.listener.accept() {
+                                Ok((s, _)) => {
+                                    let tidx = self.rr_assign % self.n_threads;
+                                    self.conn_message_queue[tidx].send(s).unwrap();
+                                    self.conn_notify_fd[tidx].write_all(&[1]).unwrap();
+                                    self.rr_assign += 1;
                                 }
-
-                                
+                                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                                Err(e) => {
+                                    eprintln!("Accept error: {}", e);
+                                    break;
+                                }
                             }
-                            
-                        }
+                        },
                         _ => {
                             unreachable!()
                         }

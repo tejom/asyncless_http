@@ -4,28 +4,27 @@ use mio::{
     net::{self, TcpListener},
 };
 
-use std::io::{Write};
+use std::io::Write;
 use std::net::SocketAddr;
 use std::sync::{self, mpsc};
 
 mod connection;
-mod thread;
-mod server;
-mod http_server;
 mod http_router;
+mod http_server;
+mod server;
+mod thread;
 
 use server::Server;
 
-use crate::http_server::HTTPServer;
+use crate::http_server::{HTTPRequest, HTTPResponse, HTTPServer};
 
-
-/* 
+/*
 pub fn handle(data_in: &[u8], out_buf: &mut[u8]) -> usize {
     let mut sz = 0;
-    
+
     let mut headers = [httparse::EMPTY_HEADER; 16];
     let mut req = httparse::Request::new(&mut headers);
-    
+
 
     let res = req.parse(data_in).unwrap();
     if res.is_partial() {
@@ -65,23 +64,33 @@ pub fn handle(data_in: &[u8], out_buf: &mut[u8]) -> usize {
     sz += content_len_header.len();
     out_buf[sz..sz+HTTP_BREAK.len()].copy_from_slice(HTTP_BREAK);
     sz += HTTP_BREAK.len();
-    
+
 
     out_buf[sz..sz+data_sz].copy_from_slice(body);
     sz += data_sz;
-    
+
     // out_buf[sz..sz+HTTP_BREAK.len()].copy_from_slice(HTTP_BREAK);
     // sz += HTTP_BREAK.len();
     sz
 }
 */
 
+fn get_test_path(req: HTTPRequest, res: &mut HTTPResponse) -> Result<(), usize> {
+
+    if let Some(p) = req.params {
+        res.body = p[0].to_string();
+    }
+    res.response_code = 200;
+    
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Hello, world!");
 
-
     //static h: HTTPServer = HTTPServer::new();
-    let h = HTTPServer::new();
+    let mut h = HTTPServer::new();
+    h.router.add_route("/hello/<foo>", get_test_path);
     Server::new(8, "0.0.0.0:9000".parse()?).run(h);
 
     Ok(())

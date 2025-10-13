@@ -1,3 +1,4 @@
+use crossbeam;
 use mio::event::Source;
 use mio::unix;
 use mio::{Events, Interest, Poll, Token, net};
@@ -5,7 +6,6 @@ use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync;
 use std::sync::atomic::AtomicUsize;
-use crossbeam;
 
 use crate::connection::{CONNTOK, ConnStatus, Connection};
 
@@ -15,7 +15,7 @@ pub struct Thread<'a> {
     conn_source: unix::pipe::Receiver, // fd for getting notified of new connections
     sid: AtomicUsize,
     token_to_conn: HashMap<Token, Connection<'a>>,
-    cq: crossbeam::channel::Receiver::<net::TcpStream>, // message passing to ge the new connection
+    cq: crossbeam::channel::Receiver<net::TcpStream>, // message passing to ge the new connection
     cb: &'a crate::http_server::HTTPServer,
 }
 
@@ -23,7 +23,7 @@ impl<'a> Thread<'a> {
     pub fn new(
         cq: crossbeam::channel::Receiver<net::TcpStream>,
         conn_source: unix::pipe::Receiver,
-        cb: &'a crate::http_server::HTTPServer
+        cb: &'a crate::http_server::HTTPServer,
     ) -> Self {
         let mut t = Thread {
             poll: Poll::new().expect("poll failed thread"),
@@ -112,5 +112,4 @@ impl<'a> Thread<'a> {
 // pub fn thread_new(cq: sync::mpsc::Receiver<net::TcpStream>, conn_source: unix::pipe::Receiver, cb: &crate::http_server::HTTPServer) {
 //     let mut t = Thread::new(cq, conn_source, cb);
 
-    
 // }
