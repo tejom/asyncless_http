@@ -7,7 +7,6 @@ pub const CONNTOK: Token = Token(0);
 
 pub struct Connection<'a> {
     pub stream: net::TcpStream,
-    //token: Token,
     write_buf: Vec<u8>,
     read_buf: Vec<u8>,
     write_index: usize,
@@ -16,7 +15,6 @@ pub struct Connection<'a> {
 }
 
 pub enum ConnStatus {
-    //NeedWriteable,
     NeedReadable,
     NeedReadWrite,
 }
@@ -29,7 +27,6 @@ impl<'a> Connection<'a> {
     ) -> Self {
         Self {
             stream,
-            //token,
             write_buf: vec![0; 1024 * 4],
             write_index: 0,
             read_buf: vec![0; 1024],
@@ -39,8 +36,6 @@ impl<'a> Connection<'a> {
     }
 
     pub fn readable(&mut self, _event: &Event) -> Option<ConnStatus> {
-        //println!("read buf ptr {}", self.read_ptr);
-
         let req_sz = self.stream.read(&mut self.read_buf[self.read_ptr..]).ok()?;
         self.read_ptr += req_sz;
 

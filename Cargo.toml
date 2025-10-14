@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [[bin]]
+name = "main"
+path = "src/bin/main.rs"
+
+[[bin]]
 name = "warp"
-path = "src/other_http/check_warp/main.rs"
+path = "src/bin/other_http/check_warp/main.rs"
 
 [dependencies]
 crossbeam = "0.8.4"

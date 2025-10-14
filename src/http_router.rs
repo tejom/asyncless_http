@@ -1,9 +1,7 @@
-use std::collections::HashMap;
-
 use crate::http_server::{self, HTTPRequest, HTTPResponse};
 
 const MAX_ROUTES: usize = 1024;
-const MAX_ROUTE_PATH: usize = 128;
+
 #[derive(Debug, PartialEq)]
 pub enum RouteType {
     Label,
@@ -15,7 +13,7 @@ pub struct RouteNode {
     name: String,
     route_type: RouteType,
     children: Vec<usize>,
-    pub handler: Option<fn (http_server::HTTPRequest, &mut HTTPResponse) -> Result<(), usize>>
+    pub handler: Option<fn(http_server::HTTPRequest, &mut HTTPResponse) -> Result<(), usize>>,
 }
 
 pub struct Router {
@@ -24,11 +22,6 @@ pub struct Router {
 
 impl Router {
     pub fn new() -> Self {
-        // let base = RouteNode {
-        //     name: "_".to_owned(),
-        //     route_type: RouteType::Label,
-        //     children: vec![1],
-        // };
         let root_node = RouteNode {
             name: "/".to_owned(),
             route_type: RouteType::Label,
@@ -36,30 +29,34 @@ impl Router {
             handler: None,
         };
         let mut nodes = Vec::with_capacity(MAX_ROUTES);
-        //nodes.insert(0, base);
         nodes.insert(0, root_node);
 
         Self { nodes: nodes }
     }
 
     /// find the index of the node
-    fn find_in_children<'a>(&self, p: &'a str, node_idx: usize) -> Option<(usize, Option<&'a str>)> {
-        //println!("checking {} {}", p, node_idx);
+    fn find_in_children<'a>(
+        &self,
+        p: &'a str,
+        node_idx: usize,
+    ) -> Option<(usize, Option<&'a str>)> {
         for child_idx in &self.nodes[node_idx].children {
             let child_node = &self.nodes[*child_idx];
             if p == child_node.name {
-                //println!("match name -- {} {}", p, child_idx);
                 return Some((*child_idx, None));
             }
             if child_node.route_type == RouteType::Variable {
-                //println!("match variable -- {} {}", p, child_idx);
-                return Some((*child_idx, Some(p)))
-            } 
+                return Some((*child_idx, Some(p)));
+            }
         }
         None
     }
 
-    pub fn add_route(&mut self, url_path: &str, handler: fn(HTTPRequest, &mut HTTPResponse) -> Result<(), usize>) {
+    pub fn add_route(
+        &mut self,
+        url_path: &str,
+        handler: fn(HTTPRequest, &mut HTTPResponse) -> Result<(), usize>,
+    ) {
         let new_idx = self.insert(url_path);
         self.nodes[new_idx].handler = Some(handler);
     }
@@ -68,23 +65,20 @@ impl Router {
         let mut cur_node_idx = 0;
 
         for p in url_path.split("/").collect::<Vec<&str>>() {
-            //println!("iteration {} {} {:?} ", p, cur_node_idx, self.nodes);
             if let Some(next_idx) = self.find_in_children(p, cur_node_idx) {
                 (cur_node_idx, _) = next_idx;
                 continue;
             }
-
-            //println!("no match -- {}", p);
             let ty = match (p.chars().nth(0), p.chars().last()) {
                 (Some('<'), Some('>')) => RouteType::Variable,
-                _ => RouteType::Label
+                _ => RouteType::Label,
             };
-            
+
             let new_node = RouteNode {
                 name: p.to_owned(),
                 route_type: ty,
                 children: Vec::new(),
-                handler: None
+                handler: None,
             };
             let sz = self.nodes.len();
             self.nodes.push(new_node);
@@ -98,20 +92,17 @@ impl Router {
         let mut cur_node_idx = 0;
         // special case this for now
         if url_path == "/" {
-            return Some((&self.nodes[0], None))
+            return Some((&self.nodes[0], None));
         }
         let mut params = vec![];
         for p in url_path.split("/").collect::<Vec<&str>>() {
-            //println!("iteration {} {} {:?} ", p, cur_node_idx, self.nodes);
             if let Some((next_idx, segment)) = self.find_in_children(p, cur_node_idx) {
-                cur_node_idx =  next_idx;
+                cur_node_idx = next_idx;
                 if let Some(s) = segment {
                     params.push(s);
                 }
                 continue;
             }
-
-            //println!("no match -- {}", p);
             return None;
         }
         Some((&self.nodes[cur_node_idx], Some(params)))
@@ -167,7 +158,7 @@ mod tests {
 
         assert!(r.look_up("/not/real").is_none())
     }
-    
+
     #[test]
     fn root_path() {
         let r = Router::new();

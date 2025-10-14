@@ -2,7 +2,6 @@ use crossbeam;
 use mio::event::Source;
 use mio::unix;
 use mio::{Events, Interest, Poll, Token, net};
-use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync;
 use std::sync::atomic::AtomicUsize;
@@ -43,7 +42,6 @@ impl<'a> Thread<'a> {
 
     fn next_token(&self) -> Token {
         let old = self.sid.fetch_add(1, sync::atomic::Ordering::Relaxed);
-        //self.sid.set(self.sid.get() + 1);
         Token(old)
     }
 
@@ -56,8 +54,6 @@ impl<'a> Thread<'a> {
                 match e.token() {
                     CONNTOK => {
                         if let Ok(mut s) = self.cq.recv() {
-                            //println!("conn notified");
-
                             let tok = self.next_token();
                             self.poll
                                 .registry()
@@ -69,12 +65,7 @@ impl<'a> Thread<'a> {
                     }
                     token => {
                         let conn = self.token_to_conn.get_mut(&token).unwrap();
-                        // if e.is_error() {
-                        //     println!("stream error");
-                        //     continue;
-                        // }
                         if e.is_error() || e.is_read_closed() || e.is_write_closed() {
-                            //println!("closed");
                             conn.stream
                                 .deregister(self.poll.registry())
                                 .expect("couldnt deregister");
@@ -101,15 +92,4 @@ impl<'a> Thread<'a> {
             }
         }
     }
-
-    // pub fn run(&'a mut self) {
-    //     std::thread::spawn( move || {
-    //         self.work_loop();
-    //     });
-    // }
 }
-
-// pub fn thread_new(cq: sync::mpsc::Receiver<net::TcpStream>, conn_source: unix::pipe::Receiver, cb: &crate::http_server::HTTPServer) {
-//     let mut t = Thread::new(cq, conn_source, cb);
-
-// }
