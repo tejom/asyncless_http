@@ -20,6 +20,12 @@ pub struct Router {
     nodes: Vec<RouteNode>,
 }
 
+impl Default for Router {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Router {
     pub fn new() -> Self {
         let root_node = RouteNode {
@@ -31,7 +37,7 @@ impl Router {
         let mut nodes = Vec::with_capacity(MAX_ROUTES);
         nodes.insert(0, root_node);
 
-        Self { nodes: nodes }
+        Self { nodes }
     }
 
     /// find the index of the node

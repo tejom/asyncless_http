@@ -1,9 +1,9 @@
 # Asyncless HTTP Server
-## A PoC for a fast multi-threaded HTTP server, that doesnt use async, and is faster* then other Rust HTTP servers
+## A PoC for a fast multi-threaded HTTP server, that doesn't use async, and is faster* then other Rust HTTP servers
 
 *\* faster in the benchmarks I created and ran*
 
-The goal of this repo and mini project was to develop a HTTP server that is faster (or at least as fast) without the overhead of Rust's async ecosystem. No async runtimes and no extra syntax when writing code. In one test it handles about 30% more requests then Warp with lower latency.
+The goal of this repo and mini project was to develop a HTTP server that is faster (or at least as fast) without the overhead of Rust's async ecosystem. No async runtimes and no extra syntax when writing code. In one test it handles about 30% more requests then Warp with lower latency. Sorry for picking on Warp, going through web searches it seems like its overall the fastest server right now.
 
 
 ### What It does:
@@ -23,7 +23,7 @@ This isn't a resilient or tested http server. There are probably bugs.
 
 # Benchmark
 
-- Two t3x2large
+- Two t3.2xlarge
 - Ubuntu 24.04
 - Both servers configured with 8 threads
   - One is a client running wrk, one runs the server
@@ -103,13 +103,14 @@ Transfer/sec:     40.51MB
 
 This server beats warp on both tests I ran.
 
-These tests are limited but I trust enough to demonstrate what I was looking for. That is you don't need async to write highly performant servers, and that async runtimes are adding overhead themselves.
+These tests are limited but I trust them enough to demonstrate what I was looking for. That is you don't need async to write highly performant servers, and that async runtimes are adding overhead themselves.
 
-I was also worried that it wouldn't really be fair since warp probably does more work,as its a bit more featureful. Flamegraphs actually showed that, some of my http handling code wasn't to efficient, and most of the time in both servers was spent reading and writing.
+I was also worried that it wouldn't really be fair since warp probably does more work,as it's a bit more featureful. Flamegraphs ended up showing that; some of my http handling code wasn't to efficient, and most of the time in both servers was spent reading and writing.
 
 *flamegraph from a run on windows with WSL*
-
+asyncless_http
 ![wsl flame graph](docs/images/flamegrpahwindows10k.svg)
+warp
 ![wsl flame graph for warp](docs/images/flamegrpahwindows10kwarp.svg)
 
 ### Benchmark Limitations

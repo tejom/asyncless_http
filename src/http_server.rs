@@ -32,6 +32,12 @@ impl HttpCode {
 //const HTTP_200OK: &[u8] = b"200 OK\r\n";
 const HTTP_BREAK: &[u8] = b"\r\n";
 
+impl Default for HTTPServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl HTTPServer {
     pub fn new() -> Self {
         Self {
@@ -53,11 +59,8 @@ impl HTTPServer {
 
         let mut content_size = 0;
         for h in req.headers {
-            match h.name {
-                "Content-Length" => {
-                    content_size = str::from_utf8(h.value).unwrap().parse().unwrap()
-                }
-                _ => {}
+            if h.name == "Content-Length" {
+                content_size = str::from_utf8(h.value).unwrap().parse().unwrap()
             }
         }
 
@@ -75,7 +78,7 @@ impl HTTPServer {
         if let Some(path) = req.path {
             let (path_handler, params) = self.router.look_up(path).unwrap();
             // TODO handle error and go to error handler
-            _ = path_handler.handler.unwrap()(HTTPRequest { params: params }, &mut res);
+            _ = path_handler.handler.unwrap()(HTTPRequest { params }, &mut res);
         }
 
         let res_code = res.response_code.value();

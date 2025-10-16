@@ -27,7 +27,7 @@ impl<'a> Thread<'a> {
         let mut t = Thread {
             poll: Poll::new().expect("poll failed thread"),
             events: Events::with_capacity(1024),
-            conn_source: conn_source,
+            conn_source,
             sid: 3.into(),
             token_to_conn: HashMap::new(),
             cq,
@@ -74,16 +74,14 @@ impl<'a> Thread<'a> {
                             }
                             continue;
                         }
-                        if e.is_readable() {
-                            if let Some(ConnStatus::NeedReadWrite) = conn.readable(e) {
+                        if e.is_readable()
+                            && let Some(ConnStatus::NeedReadWrite) = conn.readable(e) {
                                 _ = interests.add(Interest::WRITABLE);
                             }
-                        }
-                        if e.is_writable() {
-                            if let Some(ConnStatus::NeedReadWrite) = conn.writable(e) {
+                        if e.is_writable()
+                            && let Some(ConnStatus::NeedReadWrite) = conn.writable(e) {
                                 _ = interests.add(Interest::WRITABLE);
                             }
-                        }
                         conn.stream
                             .reregister(self.poll.registry(), token, interests)
                             .unwrap();

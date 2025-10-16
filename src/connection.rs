@@ -75,13 +75,13 @@ impl<'a> Connection<'a> {
                 self.write_buf.drain(..n);
                 self.write_index -= n;
                 if self.write_index == 0 {
-                    return Some(ConnStatus::NeedReadable);
+                    Some(ConnStatus::NeedReadable)
                 } else {
-                    return Some(ConnStatus::NeedReadWrite);
+                    Some(ConnStatus::NeedReadWrite)
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                return Some(ConnStatus::NeedReadWrite);
+                Some(ConnStatus::NeedReadWrite)
             }
             Err(e) => {
                 println!("failed writeable write {}", e);
