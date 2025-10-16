@@ -95,7 +95,7 @@ impl Router {
             return Some((&self.nodes[0], None));
         }
         let mut params = vec![];
-        for p in url_path.split("/").collect::<Vec<&str>>() {
+        for p in url_path.split("/") {
             if let Some((next_idx, segment)) = self.find_in_children(p, cur_node_idx) {
                 cur_node_idx = next_idx;
                 if let Some(s) = segment {
